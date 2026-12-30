@@ -1,0 +1,121 @@
+"""Shared materials."""
+import bpy
+
+
+def principled(name, color, rough=.4, metal=0., **kw):
+    m = bpy.data.materials.new(name)
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*color, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    for k, v in kw.items():
+        b.inputs[k.replace('_', ' ')].default_value = v
+    m.diffuse_color = (*color, 1)
+    return m
+
+
+def glass(name, tint, alpha):
+    """Thin architectural glass: clear straight through, reflective at an angle.
+    Avoids refraction so the cabin stays bright and renders stay clean."""
+    m = bpy.data.materials.new(name)
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+    gl = nt.nodes.new('ShaderNodeBsdfGlossy')
+    fr = nt.nodes.new('ShaderNodeFresnel')
+    fr.inputs['IOR'].default_value = 1.5
+    tr.inputs['Color'].default_value = (*[c * alpha for c in tint], 1)
+    gl.inputs['Roughness'].default_value = .0
+    nt.links.new(fr.outputs[0], mix.inputs[0])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(gl.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    m.diffuse_color = (.1, .12, .13, .4)
+    return m
+
+
+def paint(name, color):
+    """Solid red under clear coat with a faint metallic fleck."""
+    m = principled(name, color, .34, .0, Coat_Weight=1.0, Coat_Roughness=.015, Coat_IOR=1.55)
+    return m
+
+
+def lamp(name, color, rough=.12, emit=0.):
+    m = principled(name, color, rough, 0, Coat_Weight=1.0, Coat_Roughness=.03)
+    if emit:
+        b = m.node_tree.nodes['Principled BSDF']
+        b.inputs['Emission Color'].default_value = (*color, 1)
+        b.inputs['Emission Strength'].default_value = emit
+    return m
+
+
+def bump_noise(m, scale, strength, dist=.0004):
+    nt = m.node_tree
+    b = nt.nodes['Principled BSDF']
+    n = nt.nodes.new('ShaderNodeTexNoise')
+    n.inputs['Scale'].default_value = scale
+    n.inputs['Detail'].default_value = 3
+    c = nt.nodes.new('ShaderNodeTexCoord')
+    k = nt.nodes.new('ShaderNodeBump')
+    k.inputs['Strength'].default_value = strength
+    k.inputs['Distance'].default_value = dist
+    nt.links.new(c.outputs['Object'], n.inputs['Vector'])
+    nt.links.new(n.outputs[0], k.inputs['Height'])
+    nt.links.new(k.outputs[0], b.inputs['Normal'])
+    return m
+
+
+def make():
+    P = principled
+    return dict(
+        paint=paint('Renaissance red', (.40, .006, .012)),
+        glass=glass('Windshield glass', (.93, 1.0, .97), .90),
+        glass_tint=glass('Side glass', (.80, .90, .86), .72),
+        lens=glass('Clear lens', (1, 1, 1), .97),
+        bulb_glass=P('Lamp glass', (.95, .97, 1), .02, 0, Transmission_Weight=1.0, IOR=1.45),
+        frit=P('Glass border', (.004, .004, .005), .06, 0),
+        rubber=P('Rubber', (.013, .013, .013), .62),
+        void=P('Shadow', (.0025, .0025, .0025), .9),
+        liner=P('Wheel well liner', (.010, .010, .010), .85),
+        black_gloss=P('Gloss black', (.006, .006, .006), .08, 0, Coat_Weight=.6),
+        black_satin=P('Satin black', (.012, .012, .012), .38),
+        black_plastic=bump_noise(P('Moulded black plastic', (.016, .016, .017), .52), 900, .25),
+        amber=lamp('Amber lens', (.85, .20, .005)),
+        red_lens=lamp('Red marker lens', (.42, .003, .004)),
+        lamp_red=lamp('Tail lamp red', (.50, .004, .006), emit=.10),
+        lamp_amber=lamp('Indicator amber', (.90, .24, .008), emit=.05),
+        lamp_clear=lamp('Reverse lamp', (.74, .76, .78)),
+        lamp_black=P('Lamp housing', (.022, .022, .024), .30, .2),
+        reflector=P('Reflector', (.92, .92, .93), .05, 1),
+        reflector_soft=P('Soft reflector', (.55, .56, .58), .28, 1),
+        amber_reflector=P('Amber reflector', (.95, .42, .06), .12, 1),
+        chrome=P('Chrome', (.90, .90, .91), .06, 1),
+        chrome_dark=P('Dark chrome', (.32, .32, .34), .16, 1),
+        mirror=P('Mirror glass', (.85, .88, .90), .01, 1),
+        alloy=P('Wheel silver', (.70, .71, .73), .25, 1, Coat_Weight=.8, Coat_Roughness=.05),
+        alloy_dark=P('Wheel cap', (.42, .42, .44), .28, 1),
+        tyre=bump_noise(P('Tyre rubber', (.017, .017, .017), .66), 700, .12),
+        tyre_text=P('Tyre lettering', (.028, .028, .028), .45),
+        disc=P('Brake disc', (.48, .47, .46), .30, 1, Anisotropic=.6),
+        iron=P('Cast iron', (.085, .082, .080), .55, .8),
+        caliper=P('Caliper', (.40, .41, .43), .42, .8),
+        steel=P('Stainless steel', (.42, .41, .40), .36, 1),
+        alu=P('Aluminium', (.56, .57, .58), .38, 1),
+        spring=P('Spring', (.05, .05, .055), .4, .3),
+        plate=P('Plate', (.86, .86, .84), .35, 0, Coat_Weight=.4),
+        plate_ink=P('Plate ink', (.02, .05, .03), .4),
+        leather=bump_noise(P('Black leather', (.034, .032, .032), .44), 420, .35, .0006),
+        leather_insert=bump_noise(P('Seat insert', (.060, .058, .060), .75), 1600, .5, .0004),
+        dash=bump_noise(P('Dash grain', (.036, .036, .038), .58), 1100, .35),
+        dash_soft=P('Console satin', (.050, .050, .054), .36),
+        carpet=bump_noise(P('Carpet', (.032, .032, .034), .95), 1500, .9, .001),
+        headliner=P('Headliner', (.13, .13, .13), .9),
+        screen=P('Screen', (.006, .007, .008), .05),
+        dial=P('Dial face', (.008, .008, .008), .5),
+        dial_ink=lamp('Dial markings', (.90, .90, .86), .5, .5),
+        needle=lamp('Needle', (.95, .16, .02), .4, .8),
+        stitch=P('Stitching', (.16, .16, .16), .8),
+        belt=P('Seat belt', (.02, .02, .02), .75),
+    )
