@@ -170,6 +170,7 @@ if __name__ == '__main__':
     s.render.resolution_percentage = 100
     s.cycles.samples = int(os.environ.get('SPP', 10))
     s.cycles.max_bounces = 5
+    s.cycles.denoising_quality = 'FAST'
     s.cycles.adaptive_threshold = .06
     s.render.use_persistent_data = True
     s.render.threads_mode, s.render.threads = 'FIXED', int(os.environ.get('T', 2))

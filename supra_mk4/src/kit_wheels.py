@@ -95,10 +95,9 @@ def make(tag, spec, M, coll, front):
     obj(f'Lug nuts {tag}', v, f, M['paint'], coll, smooth=30, parent=spin)
     # tyre: the stock tread cutter on a 19 inch bead
     W.tyre(spec['width'], spec['od'], 0, M['tyre'], coll, spin, tag, bead=b + .0006)
-    y = spec['width'] / 2 + .0003
     size = f"{int(spec['width'] * 1000)}/30 ZR19"
     for a, t in ((90, size), (270, size), (0, 'SEMI SLICK'), (180, 'SEMI SLICK')):
-        W.ring_text(t, .2790, y - .0004, .0150, M['tyre_white'], coll, spin, f'Sidewall {tag} {a}', a)
+        W.ring_text(t, .2790, W.tyre_section(spec['width'], spec['od'], 0, b + .0006), .0150, M['tyre_white'], coll, spin, f'Sidewall {tag} {a}', a)
     # drilled and slotted two-piece disc
     R = spec['disc']
     yd = lip - dish - .092

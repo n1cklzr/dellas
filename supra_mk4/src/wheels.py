@@ -120,8 +120,8 @@ def tyre(w, od, y0, mat, coll, parent, tag, bead=None):
     return piece_obj('Tread ' + tag, Piece(np.vstack(VV), N, np.vstack(FF)), mat, coll, parent=parent)
 
 
-def ring_text(text, r, y, size, mat, coll, parent, name, start=90):
-    """Raised sidewall lettering bent round the tyre."""
+def ring_text(text, r, sec, size, mat, coll, parent, name, start=90):
+    """Raised lettering bent round the tyre and standing on its sidewall (sec: r, y)."""
     cu = bpy.data.curves.new(name, 'FONT')
     cu.body, cu.size, cu.extrude, cu.align_x = text, size, .0006, 'CENTER'
     cu.space_character = 1.15
@@ -133,7 +133,10 @@ def ring_text(text, r, y, size, mat, coll, parent, name, start=90):
     v = np.array([p.co for p in me.vertices])
     a = math.radians(start) + v[:, 0] / r
     rr = r + v[:, 1]
-    q = np.stack([rr * np.cos(a), y - np.abs(v[:, 1] - size * .3) * .02 + v[:, 2], rr * np.sin(a)], -1)
+    wall = sec[sec[:, 1] > .42 * np.ptp(sec[:, 1])]
+    wall = wall[np.argsort(wall[:, 0])]
+    y = np.interp(rr, wall[:, 0], wall[:, 1]) + v[:, 2] + .0002
+    q = np.stack([rr * np.cos(a), y, rr * np.sin(a)], -1)
     return obj(name, q, [tuple(p.vertices) for p in me.polygons], mat, coll, smooth=30, parent=parent)
 
 
@@ -174,7 +177,7 @@ def make(tag, spec, rim_w, M, coll, disc_r, big):
     size = f"{int(spec['width'] * 1000)}/{'45' if big else '40'} ZR17"
     y = spec['width'] / 2 + .0003
     for a, t in ((90, size), (270, size), (0, 'DIRECTIONAL'), (180, 'STEEL BELTED RADIAL')):
-        ring_text(t, .2600, y, .0145, M['tyre_text'], coll, spin, f'Sidewall {tag} {a}', a)
+        ring_text(t, .2600, tyre_section(spec['width'], spec['od'], 0), .0145, M['tyre_text'], coll, spin, f'Sidewall {tag} {a}', a)
     for r0 in (.2465, .2905):
         c = circle(.0009, 6) + [r0, y - (.0008 if r0 < .27 else .0040)]
         v, f = lathe(c, 160, closed=True)
