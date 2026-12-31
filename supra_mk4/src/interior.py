@@ -161,7 +161,7 @@ def gauges(M, coll):
     text('C                H', .0070, G @ np.array(Matrix.Translation((.0018, -.108, -.034))) @ upright, M['dial_ink'], coll, .0002, 'Temp marks')
 
 
-def steering(M, coll):
+def steering(M, coll, kit=False):
     c = np.array([1.205, DY, .775])
     T = Matrix.Translation(c) @ Matrix.Rotation(math.radians(-24), 4, 'Y')          # wheel plane normal = local X
     a = np.linspace(0, 2 * np.pi, 120, endpoint=False)
@@ -179,11 +179,12 @@ def steering(M, coll):
             s = sd_capsule(p * [1.5, 1, 1], np.array([-.030, 0, 0]) + e * .04, np.array([-.004, 0, 0]) + e * .176, .0165 if t > -1 else .0145)
             pad = smin(pad, s, .022)
         return smin(d, pad, .008)
-    v, f, n = sdf_mesh(fn, (-.075, -.21, -.21), (.04, .21, .21), .0040)
     TT = np.array(T)
-    vv, ff = xform((v, f), TT)
-    obj('Steering wheel', vv, ff, M['leather'], coll, normals=n @ TT[:3, :3].T)
-    obj('Horn pad seam', *xform(sweep(np.stack([0 * a + .0075, .046 * np.cos(a) * (1 + .10 * np.cos(2 * a)), -.006 + .038 * np.sin(a)], 1), circle(.0008, 6), up=(1, 0, 0), closed=True), TT), M['void'], coll)
+    if not kit:                                  # the wide-body cabin brings its own wheel
+        v, f, n = sdf_mesh(fn, (-.075, -.21, -.21), (.04, .21, .21), .0040)
+        vv, ff = xform((v, f), TT)
+        obj('Steering wheel', vv, ff, M['leather'], coll, normals=n @ TT[:3, :3].T)
+        obj('Horn pad seam', *xform(sweep(np.stack([0 * a + .0075, .046 * np.cos(a) * (1 + .10 * np.cos(2 * a)), -.006 + .038 * np.sin(a)], 1), circle(.0008, 6), up=(1, 0, 0), closed=True), TT), M['void'], coll)
     col = xform(rbox((.16, .078, .078), .026, 4), TT @ np.array(Matrix.Translation((-.115, 0, 0))))
     obj('Column shroud', *col, M['dash_soft'], coll)
     for s in (-1, 1):
@@ -274,12 +275,13 @@ def panels_and_floor(M, coll):
     obj('Headliner', v, f, M['headliner'], coll)
 
 
-def build(M, coll):
+def build(M, coll, kit=False):
     dashboard(M, coll)
     stack_controls(M, coll)
     gauges(M, coll)
-    steering(M, coll)
+    steering(M, coll, kit)
     controls(M, coll)
-    seat(M, coll, DY, 'Driver seat')
-    seat(M, coll, -DY, 'Passenger seat')
+    if not kit:
+        seat(M, coll, DY, 'Driver seat')
+        seat(M, coll, -DY, 'Passenger seat')
     panels_and_floor(M, coll)

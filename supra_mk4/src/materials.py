@@ -67,6 +67,106 @@ def bump_noise(m, scale, strength, dist=.0004):
     return m
 
 
+def carbon(name, rough=.22, coat=1.0, cell=.0042):
+    """2x2 twill weave from object coordinates, box-projected by surface normal."""
+    m = principled(name, (.012, .012, .013), rough, 0, Coat_Weight=coat, Coat_Roughness=.03)
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N['Principled BSDF']
+    tc, geo = N.new('ShaderNodeTexCoord'), N.new('ShaderNodeNewGeometry')
+    sp, sn = N.new('ShaderNodeSeparateXYZ'), N.new('ShaderNodeSeparateXYZ')
+    L.new(tc.outputs['Object'], sp.inputs[0])
+    L.new(geo.outputs['Normal'], sn.inputs[0])
+
+    def op(o, a, c=None):
+        n = N.new('ShaderNodeMath')
+        n.operation = o
+        for i, q in enumerate((a, c)):
+            if q is None:
+                continue
+            if isinstance(q, (int, float)):
+                n.inputs[i].default_value = q
+            else:
+                L.new(q, n.inputs[i])
+        return n.outputs[0]
+    ab = [op('ABSOLUTE', sn.outputs[i]) for i in range(3)]
+    x, y, z = (sp.outputs[i] for i in range(3))
+    # pick the plane the surface faces: top uses (x, y), sides (x, z), ends (y, z)
+    ends = op('GREATER_THAN', ab[0], op('MAXIMUM', ab[1], ab[2]))
+    top = op('GREATER_THAN', ab[2], op('MAXIMUM', ab[0], ab[1]))
+    mixv = lambda k, p, q: op('ADD', op('MULTIPLY', k, p), op('MULTIPLY', op('SUBTRACT', 1.0, k), q))
+    u, v = mixv(ends, y, x), mixv(top, y, z)
+    iu, iv = op('FLOOR', op('DIVIDE', u, cell)), op('FLOOR', op('DIVIDE', v, cell))
+    k = op('MODULO', op('ADD', op('MODULO', op('ADD', iu, iv), 4.0), 4.0), 4.0)
+    over = op('LESS_THAN', k, 1.5)
+    fu, fv = op('PINGPONG', op('DIVIDE', u, cell), .5), op('PINGPONG', op('DIVIDE', v, cell), .5)
+    crown = mixv(over, fu, fv)
+    val = op('ADD', op('MULTIPLY', over, .030), op('MULTIPLY', crown, .022))
+    cc = N.new('ShaderNodeCombineColor')
+    for i in range(3):
+        L.new(op('ADD', val, .006), cc.inputs[i])
+    L.new(cc.outputs[0], b.inputs['Base Color'])
+    L.new(op('ADD', op('MULTIPLY', over, .20), rough), b.inputs['Roughness'])
+    return m
+
+
+def emitter(name, color, strength, base=None):
+    m = principled(name, base or color, .3)
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Emission Color'].default_value = (*color, 1)
+    b.inputs['Emission Strength'].default_value = strength
+    return m
+
+
+def heat_tint(name):
+    """Titanium that turns gold, purple and blue toward the outlet (object X)."""
+    m = principled(name, (.5, .5, .5), .22, 1)
+    nt = m.node_tree
+    tc, sp, mr, cr = (nt.nodes.new('ShaderNode' + n) for n in ('TexCoord', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
+    mr.inputs['From Min'].default_value, mr.inputs['From Max'].default_value = 3.50, 3.630
+    el = cr.color_ramp.elements
+    el[0].position, el[0].color = 0, (.46, .44, .42, 1)
+    el[1].position, el[1].color = 1, (.10, .22, .62, 1)
+    for q, c in ((.35, (.55, .38, .14, 1)), (.58, (.42, .10, .30, 1)), (.78, (.12, .10, .55, 1))):
+        e = el.new(q)
+        e.color = c
+    nt.links.new(tc.outputs['Object'], sp.inputs[0])
+    nt.links.new(sp.outputs[0], mr.inputs[0])
+    nt.links.new(mr.outputs[0], cr.inputs[0])
+    nt.links.new(cr.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    return m
+
+
+def kit():
+    """Extra materials for the wide-body version."""
+    P = principled
+    return dict(
+        carbon=carbon('Gloss carbon'),
+        satin_carbon=P('Satin carbon', (.014, .014, .015), .34, 0, Coat_Weight=.3, Coat_Roughness=.2),
+        titanium=P('Titanium', (.50, .48, .46), .26, 1),
+        burnt_titanium=heat_tint('Burnt titanium'),
+        wheel_bronze=P('Wheel bronze', (.36, .20, .085), .27, 1, Coat_Weight=.7, Coat_Roughness=.06),
+        caliper_kit=P('Caliper gold', (.78, .44, .04), .28, .15, Coat_Weight=1.0, Coat_Roughness=.05),
+        tyre_white=P('Tyre white lettering', (.62, .62, .60), .55),
+        led_white=emitter('LED white', (.86, .93, 1.0), 7.0),
+        led_soft=emitter('LED projector', (.62, .80, 1.0), 4.5),
+        led_red=emitter('LED red', (1.0, .012, .010), 5.0, (.5, .004, .004)),
+        led_red_dim=emitter('LED red cells', (1.0, .012, .010), 1.1, (.4, .004, .004)),
+        harness=P('Harness red', (.42, .008, .012), .7),
+        suede=bump_noise(P('Suede', (.020, .020, .022), .92), 900, .35, .0004),
+        suede_red=bump_noise(P('Suede red', (.30, .008, .012), .90), 900, .35, .0004),
+        cage=P('Cage paint', (.50, .50, .52), .30, .4, Coat_Weight=.8),
+        crackle=bump_noise(P('Crackle red', (.36, .006, .010), .50), 260, .9, .0012),
+        cast=bump_noise(P('Cast aluminium', (.40, .40, .41), .46, 1), 300, .35, .0006),
+        turbine=P('Turbine housing', (.20, .13, .10), .55, .9),
+        silicone=P('Silicone hose', (.010, .012, .016), .42, 0, Coat_Weight=.3),
+        ceramic=P('Ceramic header', (.33, .32, .31), .42, .9),
+        belt_rubber=P('Drive belt', (.010, .010, .010), .7),
+        bottle=P('Fluid bottle', (.70, .70, .64), .30, 0, Transmission_Weight=.35),
+        bay=P('Engine bay paint', (.26, .005, .010), .38, 0, Coat_Weight=.7),
+    )
+
+
 def make():
     P = principled
     return dict(

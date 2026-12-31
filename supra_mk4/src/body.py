@@ -27,14 +27,11 @@ def _root(p0, d, t0, t1):
     P = p0 + ts[:, None] * d
     f = S.F(*P.T)
     i = np.where((f[:-1] > 0) & (f[1:] <= 0))[0][0]
-    a, b = ts[i], ts[i + 1]
-    for _ in range(40):
-        m = (a + b) / 2
-        if S.F(*(p0 + m * d)) > 0:
-            a = m
-        else:
-            b = m
-    return p0 + b * d
+    for _ in range(4):                            # refine the bracket 63-fold each pass
+        ts = np.linspace(ts[i], ts[i + 1], 64)
+        f = S.F(*(p0 + ts[:, None] * d).T)
+        i = max(int(np.argmax(f <= 0)) - 1, 0)
+    return p0 + ts[i + 1] * d
 
 
 def on_front(y, z):
@@ -120,6 +117,17 @@ HANDLE = round_poly([(1.765, .812), (1.925, .815), (1.925, .770), (1.765, .767)]
 MARK_F = round_poly([(-.505, .520), (-.425, .528), (-.425, .496), (-.505, .488)], .012)
 MARK_R = round_poly([(3.175, .556), (3.265, .572), (3.265, .538), (3.175, .522)], .012)
 
+# ---- wide-body version
+MOUTH_K = round_poly([(-.40, .462), (.350, .462), (.452, .418), (.418, .214), (-.40, .206)], [.01, .10, .05, .06, .01])
+DUCT_K = round_poly([(.520, .452), (.690, .470), (.792, .430), (.752, .226), (.488, .214), (.500, .33)],
+                    [.035, .06, .045, .045, .040, .30])
+VENT_MID = round_poly([(-.455, -.4), (-.455, .10), (-.395, .215), (-.235, .240), (-.262, -.4)], [.01, .04, .03, .03, .01])
+VENT_SIDE = round_poly([(-.135, .300), (-.105, .415), (.165, .462), (.150, .330)], [.022, .022, .022, .022])
+FENDER_VENT = round_poly([(-.150, .700), (-.150, .795), (.170, .800), (.170, .712)], .020)
+REAR_VENT = round_poly([(.610, .545), (.785, .530), (.775, .340), (.640, .335)], [.03, .03, .035, .035])
+DIFF_CUT = round_poly([(-.40, .372), (.500, .372), (.610, .10), (-.40, .10)], [.01, .05, .01, .01])
+ARCH_GROW = {'front': .018, 'rear': .030}        # wheel openings, clear of the wider tyres
+
 HEAD_AXIS = (-.60, .36, .70)
 TAIL = spline([(.352, .800), (.366, .840), (.44, .851), (.60, .850), (.735, .838), (.800, .802), (.815, .745),
                (.780, .695), (.68, .678), (.52, .681), (.41, .700), (.362, .745)])
@@ -142,7 +150,7 @@ def split(pc, d, gap=H):
     return clip(pc, d + gap), clip(pc, gap - d)
 
 
-def build(res=.009, log=print):
+def build(res=.009, log=print, kit=False):
     """Returns {name: (Piece, material, kind)}. Pieces touching the centre line
     are whole; side pieces are the +Y half, to be mirrored by the caller."""
     P, body = {}, shell(res)
@@ -158,7 +166,7 @@ def build(res=.009, log=print):
 
     # wheel arches
     for cx, cz, r in (S.ARCH_F, S.ARCH_R):
-        d = np.hypot(body.v[:, 0] - cx, body.v[:, 2] - cz) - r
+        d = np.hypot(body.v[:, 0] - cx, body.v[:, 2] - cz) - r - (ARCH_GROW['front' if cx < 1 else 'rear'] if kit else 0)
         low = np.where(body.v[:, 1] > .25, d, 1.0)
         body = clip(body, -low)
 
@@ -174,7 +182,14 @@ def build(res=.009, log=print):
             d = np.where((inn.v[:, 0] > 1.8) & (inn.v[:, 0] < 3.4), d, 1.0)
         inn = clip(inn, -d + .010 * 0 - .004)
     inn = clip(inn, -(headlight().sd(inn.v) - .004))
-    for poly, rear in ((TAIL, 1), (PLATE_R, 1), (MOUTH, 0), (FOG, 0), (DUCT, 0)):
+    holes = [(TAIL, 1), (PLATE_R, 1)]
+    holes += [(MOUTH_K, 0), (DUCT_K, 0), (REAR_VENT, 1), (DIFF_CUT, 1)] if kit else [(MOUTH, 0), (FOG, 0), (DUCT, 0)]
+    if kit:                                       # the engine bay is open under the hood
+        d = np.where((inn.v[:, 2] > .55) & (inn.v[:, 0] < .9), sd_poly(sd(inn, 0, 1), HOOD), 1.0)
+        inn = clip(inn, -(d + .030))
+        d = np.where((inn.v[:, 2] > .60) & (np.abs(inn.v[:, 0]) < .4), sd_poly(sd(inn, 0, 1), FENDER_VENT), 1.0)
+        inn = clip(inn, -(d - .004))
+    for poly, rear in holes:
         x = inn.v[:, 0]
         d = np.where(x > 3.1 if rear else x < -.3, sd_poly(sd(inn, 1, 2), poly), 1.0)
         inn = clip(inn, -(d - .004))
@@ -217,7 +232,15 @@ def build(res=.009, log=print):
     front = lambda pc: pc.v[:, 2] > .55
     d = np.where(front(body) & (body.v[:, 0] < .9), sd_poly(sd(body, 0, 1), HOOD), 1.0)
     hood, body = split(body, d)
-    center('hood', hood, 'paint', .016)
+    if kit:
+        under = Piece(hood.v - hood.n * .017, -hood.n, np.array([[*[int(i) for i in r if i >= 0][::-1], *[-1] * int((r < 0).sum())] for r in hood.f]))
+        for nm, poly in (('hood_vent_mid', VENT_MID), ('hood_vent_side', VENT_SIDE)):
+            hole, hood = split(hood, sd_poly(sd(hood, 0, 1), poly), .001)
+            out['_' + nm] = (hole, None, 'raw')
+            under = clip(under, -(sd_poly(sd(under, 0, 1), poly) - .004))
+        under = clip(under, sd_poly(sd(under, 0, 1), HOOD) + .022)
+        out['hood_inner'] = (mirror(under), 'satin_carbon', 'center')
+    center('hood', hood, 'carbon' if kit else 'paint', .016)
     d = np.where((body.v[:, 2] > .80) & (body.v[:, 0] < .75), sd_poly(sd(body, 0, 1), COWL), 1.0)
     cowl, body = split(body, d, .002)
     center('cowl', cowl, 'black_plastic', .010)
@@ -255,11 +278,12 @@ def build(res=.009, log=print):
     nose_top = np.maximum(body.v[:, 0] + .72, np.abs(body.v[:, 1]) - .52)
     d = np.where(body.v[:, 0] < -.5, np.minimum(d, nose_top), d)
     bf, body = split(body, d)
-    for name, poly in (('mouth', MOUTH), ('duct', DUCT), ('foglight', FOG)):
+    for name, poly in ((('mouth', MOUTH_K), ('duct', DUCT_K)) if kit else (('mouth', MOUTH), ('duct', DUCT), ('foglight', FOG))):
         d = np.where(bf.v[:, 0] < -.3, sd_poly(sd(bf, 1, 2), poly), 1.0)
         hole, bf = split(bf, d, .001)
         out['_' + name] = (hole, None, 'raw')
-    sides('foglight_lens', out['_foglight'][0], 'lens', .006)
+    if not kit:
+        sides('foglight_lens', out['_foglight'][0], 'lens', .006)
     d = sd_poly(sd(bf, 0, 2), MARK_F)
     mk, bf = split(bf, d, .0015)
     sides('marker_front', mk, 'amber', .004)
@@ -273,8 +297,13 @@ def build(res=.009, log=print):
     d = np.where(br.v[:, 1] > .4, sd_poly(sd(br, 0, 2), MARK_R), 1.0)
     mk, br = split(br, d, .0015)
     sides('marker_rear', mk, 'red_lens', .004)
+    if kit:
+        d = np.where(br.v[:, 0] > 3.2, sd_poly(sd(br, 1, 2), REAR_VENT), 1.0)
+        hole, br = split(br, d, .001)
+        out['_rear_vent'] = (hole, None, 'raw')
+        br = clip(br, -np.where(br.v[:, 0] > 3.2, sd_poly(sd(br, 1, 2), DIFF_CUT), 1.0))
     full = mirror(br)
-    e = np.hypot((full.v[:, 1] - .520) / 1.22, full.v[:, 2] - .258) - .070
+    e = np.full(len(full.v), 1.0) if kit else np.hypot((full.v[:, 1] - .520) / 1.22, full.v[:, 2] - .258) - .070
     full = clip(full, -np.where(full.v[:, 0] > 3.2, e, 1.0), project=False)
     out['rear_bumper'] = (edge_return(full, .018), 'paint', 'center')
 
@@ -286,6 +315,10 @@ def build(res=.009, log=print):
     # front fender separated from the pillar and the sill
     d = np.where(body.v[:, 0] < 1.0, body.v[:, 0] - .600, 1.0)
     fender, body = split(body, d)
+    if kit:
+        d = np.where((fender.v[:, 2] > .60) & (np.abs(fender.v[:, 0]) < .4), sd_poly(sd(fender, 0, 1), FENDER_VENT), 1.0)
+        hole, fender = split(fender, d, .001)
+        out['_fender_vent'] = (hole, None, 'raw')
     sides('front_fender', fender, 'paint', .013)
 
     # rear panel between the lamps goes with the body; fuel door on the left only

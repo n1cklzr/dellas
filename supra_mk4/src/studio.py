@@ -12,6 +12,13 @@ CAMS = {  # location, target, lens
     'top': ((1.33, -.001, 13), (1.33, 0, 0), 88),
     'front_detail': ((-2.75, -1.95, .95), (-.52, -.45, .53), 62),
     'rear_detail': ((5.55, -1.75, 1.15), (3.30, -.25, .72), 62),
+    'engine': ((-2.05, -1.25, 1.95), (.02, .02, .62), 42),
+    'kit_front': ((-4.60, -4.10, .82), (.92, .02, .52), 52),
+    'kit_rear': ((7.40, -4.35, 1.30), (1.72, .02, .66), 54),
+    'kit_side': ((1.42, -11.5, .85), (1.42, 0, .66), 76),
+    'kit_tail': ((11.8, 0, .98), (3, 0, .70), 104),
+    'kit_cabin': ((2.30, .02, 1.06), (1.05, -.08, .72), 19),
+    'wing': ((5.05, -2.30, 1.72), (3.30, -.05, .98), 52),
     'wheel': ((-1.15, -3.1, .55), (.05, -.80, .36), 85),
     'cabin': ((2.02, .02, 1.12), (.95, -.16, .70), 20),
     'cockpit': ((1.60, -.365, 1.07), (1.02, -.33, .78), 24),
@@ -45,7 +52,7 @@ def area(name, coll, loc, target, size, energy, color=(1, 1, 1)):
     return o
 
 
-def build(coll, floor=(.20, .20, .205), world=(.055, .057, .062)):
+def build(coll, kit=False, floor=(.20, .20, .205), world=(.055, .057, .062)):
     # floor sweeping up into a backdrop on every side
     n, V, F = 96, [], []
     prof = [(0, 0), (9.0, 0), (10.5, .10), (12.0, .50), (13.2, 1.2), (14.0, 2.3), (14.4, 4), (14.5, 9)]
@@ -77,13 +84,13 @@ def build(coll, floor=(.20, .20, .205), world=(.055, .057, .062)):
     area('Left strip', coll, (.2, -6.2, 2.7), (1.2, 0, .55), (7.0, .8), 330)
     area('Right strip', coll, (.8, 6.4, 2.4), (1.2, 0, .6), (7.0, .8), 230)
     area('Nose fill', coll, (-7.6, -1.4, 2.8), (-.4, 0, .5), (4.4, 1.9), 210)
-    cabin_light(coll)
+    cabin_light(coll, kit)
     area('Tail fill', coll, (9.4, 1.4, 2.5), (3.2, 0, .6), (3.2, 1.1), 170)
 
 
-def cabin_light(coll):
+def cabin_light(coll, kit=False):
     """Soft fill inside the cabin; barely visible from outside."""
-    o = area('Cabin fill', coll, (1.72, 0, 1.17), (1.45, 0, .5), (.75, .34), 10.0, (1, .985, .96))
+    o = area('Cabin fill', coll, (1.72, 0, 1.17), (1.45, 0, .5), (.75, .34), 18.0 if kit else 10.0, (1, .985, .96))
     o.visible_camera = False
     o.visible_glossy = False
     return o

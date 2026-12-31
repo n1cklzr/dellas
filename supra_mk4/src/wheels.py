@@ -59,20 +59,24 @@ def wheel_face(y_lip):
     return edge_return(pc, .040, bevel=.0028, direction=(0, -1, 0), keep=keep)
 
 
-def tyre_section(w, od, y0):
+def tyre_section(w, od, y0, bead=None):
     """Outer profile (r, y) from inner bead to outer bead."""
     h, R = w / 2, od / 2
     half = [(.2165, -.090), (.2250, -.1035), (.2350, -.1110), (.2550, -h), (.2780, -h * .985), (.2980, -h * .945),
             (R - .0125, -h * .885), (R - .0040, -h * .80), (R - .0012, -h * .62), (R, -h * .30), (R, 0)]
+    if bead:                                     # same shape on another rim size
+        side = R - bead
+        half[:6] = [(bead, -.090), (bead + .0070, -.1035), (bead + .0150, -.1110), (bead + side * .36, -h),
+                    (bead + side * .58, -h * .99), (bead + side * .78, -h * .955)]
     half = [(r, max(y, -h) if i > 1 else y * (w / .235)) for i, (r, y) in enumerate(half)]
     pts = half + [(r, -y) for r, y in half[-2::-1]]
     c = spline(pts, closed=False, n=5)
     return np.array([(r, y + y0) for r, y in c])
 
 
-def tyre(w, od, y0, mat, coll, parent, tag):
+def tyre(w, od, y0, mat, coll, parent, tag, bead=None):
     """Carcass at groove depth plus separate tread blocks, 60 pitches round."""
-    sec = tyre_section(w, od, y0)
+    sec = tyre_section(w, od, y0, bead)
     depth, half = .0075, w * .435
     low = sec.copy()
     m = np.abs(sec[:, 1] - y0) < half

@@ -234,7 +234,7 @@ def wheel_wells(M, coll):
         both(f'Wheel well {nm}', (v, [q[::-1] for q in f]), M['liner'], coll, smooth=60)
 
 
-def underbody(M, coll):
+def underbody(M, coll, kit=False):
     xs = np.linspace(-.66, 3.40, 170)
     v, f = [], []
     for x in xs:
@@ -249,15 +249,16 @@ def underbody(M, coll):
             f.append((i * 6 + k, i * 6 + k + 1, (i + 1) * 6 + k + 1, (i + 1) * 6 + k))
     obj('Floor pan', v, f, M['liner'], coll, smooth=30)
     # exhaust: downpipe, resonator, silencer and one big tip on the right
-    p = smooth_path([(.30, .10, .215), (.9, .06, .215), (2.2, .03, .215), (2.55, .10, .235), (2.95, .34, .260), (3.12, .47, .262)])
+    p = smooth_path([(.30, .10, .215), (.9, .06, .215), (2.2, .03, .215), (2.55, .10, .235)] + ([] if kit else [(2.95, .34, .260), (3.12, .47, .262)]))
     obj('Exhaust pipe', *tube(p, .036, 20, up=(0, 1, 0)), M['steel'], coll)
     v, f = xform(lathe([(.0001, .24), (.050, .24), (.062, .225), (.062, -.225), (.050, -.24), (.0001, -.24)], 40), frame((1.55, .045, .215), (1, 0, 0)))
     obj('Resonator', v, f, M['steel'], coll)
-    v, f = xform(rbox((.24, .46, .15), .06, 6), Matrix.Translation((3.20, .38, .262)))
-    obj('Silencer', v, f, M['steel'], coll)
-    t = [(.0001, -.08), (.0465, -.08), (.0475, .125), (.0500, .1335), (.0540, .1340), (.0560, .128), (.0555, -.05), (.040, -.10)]
-    v, f = xform(lathe(t, 72), np.array(frame((3.385, .520, .262), (1, 0, 0))) @ np.diag([1.25, 1, 1, 1]))
-    obj('Exhaust tip', v, f, M['chrome'], coll, smooth=35)
+    if not kit:
+        v, f = xform(rbox((.24, .46, .15), .06, 6), Matrix.Translation((3.20, .38, .262)))
+        obj('Silencer', v, f, M['steel'], coll)
+        t = [(.0001, -.08), (.0465, -.08), (.0475, .125), (.0500, .1335), (.0540, .1340), (.0560, .128), (.0555, -.05), (.040, -.10)]
+        v, f = xform(lathe(t, 72), np.array(frame((3.385, .520, .262), (1, 0, 0))) @ np.diag([1.25, 1, 1, 1]))
+        obj('Exhaust tip', v, f, M['chrome'], coll, smooth=35)
     # rear diffuser strakes, driveshaft, differential, arms
     obj('Propeller shaft', *tube([(1.1, 0, .275), (2.40, 0, .290)], .034, 24, up=(0, 1, 0)), M['iron'], coll)
     obj('Differential', *xform(rbox((.30, .20, .17), .055, 5), Matrix.Translation((2.56, 0, .295))), M['alu'], coll)
@@ -270,7 +271,7 @@ def underbody(M, coll):
         both(f'Spring {nm}', tube(coil, .0065, 8), M['spring'], coll)
 
 
-def mirrors(M, coll):
+def mirrors(M, coll, skin='paint'):
     base = B.on_side(.800, .925) + np.array([0, -.004, 0])
     c = np.array([.785, .905, .985])
     R = rot('Z', 9)
@@ -284,7 +285,7 @@ def mirrors(M, coll):
         foot = sd_capsule(p, base + [0.01, -.03, -.004], c + [0.0, -.055, -.032], .021)
         return S.smin(d, foot, .035)
     v, f, n = sdf_mesh(shell, c - [.12, .20, .13], c + [.08, .14, .09], .0045)
-    both('Door mirror', (v, f), M['paint'], coll, normals=n)
+    both('Door mirror', (v, f), M[skin], coll, normals=n)
     g = spline([(-.092, -.030), (-.080, .036), (0, .048), (.082, .034), (.098, -.012), (.060, -.040), (-.04, -.042)], n=8)
     v = np.stack([np.zeros(len(g)), g[:, 0], g[:, 1]], 1)
     T = Matrix.Translation(c) @ Matrix.Rotation(math.radians(9), 4, 'Z') @ Matrix.Translation((.0405, 0, 0))
@@ -293,7 +294,7 @@ def mirrors(M, coll):
     both('Mirror rim', xform(sweep(rim, circle(.0032, 8), up=(1, 0, 0), closed=True), T), M['black_plastic'], coll)
 
 
-def wipers(M, coll):
+def wipers(M, coll, jets=True):
     for i, (pv, tip) in enumerate((((.60, -.42), (.735, .215)), ((.565, .10), (.690, .585)))):
         a = B.on_top(*pv) + [0, 0, .012]
         n = 14
@@ -316,7 +317,7 @@ def wipers(M, coll):
         obj(f'Wiper blade {i + 1}', *sweep(np.array(bl), np.array([(-.004, .004), (-.0012, -.007), (.0012, -.007), (.004, .004)])), M['rubber'], coll, smooth=30)
         obj(f'Wiper pivot {i + 1}', *xform(dome(.014, .009, .012), frame(a - [0, 0, .014], (0, -.2, 1), up=(1, 0, 0))), M['black_satin'], coll)
     # washer jets on the hood
-    for y in (-.24, .24):
+    for y in (-.24, .24) if jets else ():
         q = B.on_top(.36, y)
         obj('Washer jet', *xform(rbox((.026, .017, .009), .004, 3), Matrix.Translation(q + [0, 0, .003])), M['black_plastic'], coll)
     # rear wiper
