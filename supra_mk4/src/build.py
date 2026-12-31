@@ -9,12 +9,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import addon_utils
+import numpy as np
 from mathutils import Matrix
 import spec
 import body
 import details
 import materials
 import studio
+import surface
 import wheels
 from geo import piece_obj
 from panels import flip
@@ -22,6 +24,31 @@ from panels import flip
 COLLS = ('Body', 'Glass', 'Lights', 'Trim', 'Wheels', 'Interior', 'Underbody', 'Studio')
 IN_COLL = {'glass': 'Glass', 'glass_tint': 'Glass', 'frit': 'Glass', 'rubber': 'Trim', 'black_gloss': 'Trim',
            'black_plastic': 'Trim', 'lens': 'Lights', 'amber': 'Lights', 'red_lens': 'Lights', 'void': 'Underbody'}
+
+
+def tuck_inside(coll, margin=.014):
+    """Pull any cabin vertex that reaches the bodywork back under the skin."""
+    moved = {}
+    for o in coll.objects:
+        if o.type != 'MESH':
+            continue
+        me, W = o.data, np.array(o.matrix_world)
+        v = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get('co', v)
+        p = v.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]
+        total = 0
+        for _ in range(4):
+            bad = (surface.F(*p.T) > -margin) & (p[:, 2] > .30)
+            if not bad.any():
+                break
+            total = max(total, int(bad.sum()))
+            q = p[bad]
+            p[bad] = q - surface.normal(q) * (surface.F(*q.T) + margin + .001)[:, None]
+        if total:
+            moved[o.name] = total
+            me.vertices.foreach_set('co', ((p - W[:3, 3]) @ np.linalg.inv(W[:3, :3]).T).ravel())
+            me.update()
+    print('tucked under the skin:', moved)
 
 
 def car(res=.008, interior=True):
@@ -71,6 +98,8 @@ def car(res=.008, interior=True):
             I = None
         if I:
             I.build(M, C['Interior'])
+            bpy.context.view_layer.update()
+            tuck_inside(C['Interior'])
     studio.build(C['Studio'])
     cams = {n: studio.camera(n, C['Studio']) for n in studio.CAMS}
     sc.camera = cams['hero_front']

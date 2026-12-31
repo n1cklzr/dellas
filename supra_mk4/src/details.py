@@ -239,7 +239,7 @@ def underbody(M, coll):
     v, f = [], []
     for x in xs:
         z = float(S.Z_SILL(x)) + .006
-        w = .62 + .225 * (S.step(-.66, -.40, x)) - .16 * S.step(3.0, 3.44, x)
+        w = .62 + .10 * S.step(-.66, -.40, x) + .125 * S.step(.34, .42, x) - .16 * S.step(3.0, 3.44, x)
         for cx, cz, r in (S.ARCH_F, S.ARCH_R):
             if abs(x - cx) < r + .012:
                 w = .50
@@ -291,8 +291,6 @@ def mirrors(M, coll):
     both('Mirror glass', xform((v, [tuple(range(len(v)))]), T), M['mirror'], coll)
     rim = np.vstack([v, v[:1]])[:-1]
     both('Mirror rim', xform(sweep(rim, circle(.0032, 8), up=(1, 0, 0), closed=True), T), M['black_plastic'], coll)
-    # sail plate at the front corner of the side glass
-    both('Mirror sail', xform(rbox((.11, .012, .045), .005, 3), Matrix.Translation(base + np.array([.01, .002, .004])) @ Matrix.Rotation(.35, 4, 'Y')), M['black_plastic'], coll)
 
 
 def wipers(M, coll):
@@ -378,6 +376,11 @@ def wing(M, coll):
 
 
 def small_trim(P, M, coll):
+    # outer weatherstrip along the base of the door glass
+    q = np.array([B.on_side(x, float(np.interp(x, [.8, 1.1, 1.5, 2.0], [.908, .907, .911, .919])) - .0085) for x in np.linspace(.905, 1.972, 60)])
+    q = q + S.normal(q) * .0006
+    sec = np.array([(.0030, -.0062), (.0036, 0), (.0024, .0066), (-.003, .0066), (-.003, -.0062)])
+    both('Belt weatherstrip', sweep(q, sec * [-1, 1], up=(0, 0, 1)), M['black_satin'], coll, smooth=35)
     # door handle backing and key barrel
     for s in (1, -1):
         q = B.on_side(1.745, .790)

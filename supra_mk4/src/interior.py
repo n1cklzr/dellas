@@ -242,7 +242,7 @@ def panels_and_floor(M, coll):
         for nm, vv, nz in (('Door top', card_v, 64), ('Quarter ledge', q_v, 48)):
             e = vv[nz - 1::nz]
             e = e[(e[:, 0] > .84) & (e[:, 0] < 2.62)]
-            path = np.stack([e[:, 0], (e[:, 1] + .024), np.full(len(e), .888)], 1) * m
+            path = np.stack([e[:, 0], (e[:, 1] + .004), np.full(len(e), .884)], 1) * m
             obj(nm, *sweep(path, np.array([(-.046, -.010), (.040, -.012), (.046, 0), (.034, .010), (-.036, .010), (-.050, 0)])), M['dash'], coll, smooth=60)
         obj('Quarter trim', q_v * m, q_f if s < 0 else [t[::-1] for t in q_f], M['dash'], coll, smooth=60)
         obj('Door pull', *tube(smooth_path([(1.22, s * .672, .672), (1.26, s * .640, .690), (1.42, s * .640, .700), (1.46, s * .672, .684)]), .009, 14, up=(0, 0, 1)), M['dash_soft'], coll)

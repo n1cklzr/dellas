@@ -16,12 +16,12 @@ TOTAL = int((BUILD + TURN) * FPS)
 
 # (start second, travel offset, name pattern); first match wins
 STEPS = [
-    (0.0, (0, 0, -.55), r'Floor pan|Exhaust|Resonator|Silencer|Propeller|Differential|Suspension|Spring'),
+    (0.0, (0, 0, .9), r'Floor pan|Exhaust|Resonator|Silencer|Propeller|Differential|Suspension|Spring'),
     (0.7, 'wheel', r'^(Wheel|Brake) (front|rear) [RL]$'),
     (1.7, (0, 0, 1.5), r'^(Carpet|Dashboard|Vent|Stack|Radio|Knob|Dial|Gauge|Needle|Temp|Steering|Horn|Column|Gear|Handbrake|Pedal)'),
     (2.4, (0, 0, 1.5), r'^(Driver seat|Passenger seat|Rear bench)'),
     (3.1, (0, 0, 1.6), r'^(Inner shell|Body shell|Headliner|Sun visor|Interior mirror|Quarter|Wheel well|Fuel|Antenna|Side intake|Cowl)(?! glass [RL])'),
-    (4.0, 'side', r'^(Door( [RL]|( card| top| pull| lock| lock slot| handle [RL]))?(\.|$)|Inner handle|Speaker|Front fender)'),
+    (4.0, 'side', r'^(Belt|Door( [RL]|( card| top| pull| lock| lock slot| handle [RL]))?(\.|$)|Inner handle|Speaker|Front fender)'),
     (4.7, (-1.3, 0, 0), r'^(Front bumper|Bumper|Radiator|Mouth|Side duct|Marker front)'),
     (4.9, (1.3, 0, 0), r'^(Rear bumper|Plate|Number|Marker rear)'),
     (5.5, (-.5, 0, 1.0), r'^(Hood|Washer)'),
